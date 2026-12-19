@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI Radar · AI 技术情报站</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="header">
+      <div class="container bar">
+        <a href="#home" class="brand"><img src="/mark.svg" alt="" />AI Radar</a>
+        <nav aria-label="主导航"></nav>
+        <div class="sync"><span id="state"></span><button id="refresh" class="btn"></button></div>
+      </div>
+    </header>
+    <main class="container" id="main"><div class="empty">正在载入本地数据…</div></main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
