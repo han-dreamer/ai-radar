@@ -39,3 +39,46 @@ def test_snapshot_isolation(db):
     assert len(db.origins(row.id)) == 2
     db.ingest([replace(row, title="Agent")], kind="backfill")
     assert db.items(scope="fixed") == fixed and len(db.items(scope="backfill")) == 1
+
+
+def test_supplement_cannot_shift_fixed_ranking(db):
+    from datetime import date, timedelta
+
+    from radar.trends import weekly
+
+    end = date(2024, 12, 31)
+    stamp = end.isoformat()
+    db.ingest(
+        [
+            Item(
+                "repo",
+                f"https://github.com/test/r{i}",
+                "Agent" if i < 28 else "RAG",
+                "",
+                (end - timedelta(days=i // 4 + 1)).isoformat(),
+            )
+            for i in range(56)
+        ],
+        stamp=stamp,
+    )
+    before = weekly(db.items(scope="fixed", as_of=end), end)
+    assert before and before[0]["topic"] == "AI Agent"
+    uid = db.begin("repo", stamp, "research")
+    db.ingest(
+        [
+            Item(
+                "repo",
+                f"https://github.com/test/add{i}",
+                "RAG",
+                "",
+                (end - timedelta(days=1)).isoformat(),
+            )
+            for i in range(30)
+        ],
+        stamp=stamp,
+        kind="research",
+        run_id=uid,
+    )
+    assert before == weekly(db.items(scope="fixed", as_of=end), end)
+    extended = db.items(scope="library", run_ids=[uid], as_of=end)
+    assert len(extended) == 86 and weekly(extended, end) != before

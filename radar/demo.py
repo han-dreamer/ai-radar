@@ -17,7 +17,9 @@ SAMPLES = [
 
 
 def seed(store):
-    if store.items(1, scope="fixed"):
+    if store.items(1, scope="fixed") and store.items(
+        1, scope="fixed", as_of=today() - timedelta(days=1)
+    ):
         return
     rng = random.Random(73)
     for source in SOURCES:
@@ -47,5 +49,11 @@ def seed(store):
                     )
                 )
         run_id = store.begin(source, now(), "routine")
-        added, bad = store.ingest(rows, run_id=run_id)
+        added = bad = 0
+        for event in sorted({r.day for r in rows}):
+            new, rejected = store.ingest(
+                [r for r in rows if r.day == event], run_id=run_id, stamp=event + "T00:00:00+00:00"
+            )
+            added += new
+            bad += rejected
         store.finish(run_id, "ok", len(rows), added, bad, 0, "离线模拟数据")

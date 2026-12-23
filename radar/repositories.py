@@ -103,15 +103,22 @@ def inspect_repo(client, slug):
 
 def sample(slug):
     # Clearly labeled synthetic evidence. No fabricated links to real projects.
-    doc = "uv sync\nDataset download\n" + (
-        "CUDA · 8 GB\nDownload model weights" if len(slug) % 2 else "Run locally on CPU only"
-    )
+    variants = [
+        ("Python", "MIT", "uv sync\nRun locally on CPU only"),
+        (
+            "Python",
+            "Apache-2.0",
+            "pip install -r requirements.txt\nCUDA · 8 GB\nDownload model weights",
+        ),
+        ("Rust", None, "Dataset download\nLocal deployment"),
+    ]
+    language, license_id, doc = variants[sum(slug.encode()) % len(variants)]
     return dict(
         slug=slug,
         state="demo",
         signals=extract(doc),
-        license="MIT",
-        language="Python",
+        license=license_id,
+        language=language,
         archived=False,
         requests=0,
         checked=now(),

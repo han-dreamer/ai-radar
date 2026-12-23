@@ -175,7 +175,18 @@ def accepts(r, plan):
     )
 
 
-def retrieve(items, plan, counts=None):
+def term_pattern(term, boundaries):
+    word = term.casefold()
+    pattern = re.escape(word)
+    if boundaries and re.fullmatch(r"[a-z][a-z0-9.+_-]*", word):
+        # Model names often carry a version number directly after the alphabetic stem.
+        tail = r"(?![a-z])" if word[-1].isalpha() else r"(?![a-z0-9])"
+        pattern = r"(?<![a-z0-9])" + pattern + tail
+    return re.compile(pattern)
+
+
+def retrieve(items, plan, counts=None, *, boundaries=True):
+    patterns = [term_pattern(t, boundaries) for t in plan.terms]
     matches = []
     eligible = 0
     for r in items:
@@ -183,10 +194,10 @@ def retrieve(items, plan, counts=None):
             continue
         eligible += 1
         text = (r["title"] + " " + r["summary"] + " " + r["extra"]).casefold()
-        words = sum(t.casefold() in text for t in plan.terms)
+        words = sum(bool(rx.search(text)) for rx in patterns)
         if plan.terms and not words:
             continue
-        bonus = sum(t.casefold() in r["title"].casefold() for t in plan.terms)
+        bonus = sum(bool(rx.search(r["title"].casefold())) for rx in patterns)
         matches.append((2 * words + 2 * bonus + len(set(plan.labels) & set(r["tags"])), r))
     if counts is not None:
         counts.update(window=len(items), eligible=eligible, matched=len(matches))

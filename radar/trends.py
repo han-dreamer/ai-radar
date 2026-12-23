@@ -53,4 +53,4 @@ def comparison(items, plan, end=None):
         f"{r['topic']} {r['before']}/{r['previous']} → {r['current']}/{r['size']}（{r['delta']:+.2f} 个百分点）"
         for r in matches[:3]
     )
-    return f"固定采集样本中最近两个完整的 7 天窗口（不含今天），主题占比从前一周到后一周的变化为 {text}。样本构成和补采都会影响占比。"
+    return f"固定采集样本中最近两个完整的 7 天窗口（不含今天），主题占比从前一周到后一周的变化为 {text}。结果受来源构成和缺测影响，已剔除研究补采与历史回溯。"

@@ -179,7 +179,7 @@ class Store:
         end = as_of or today()
         start = end - timedelta(days=days - 1)
         with self.db() as c:
-            if saved or scope == "all":
+            if saved or (scope == "all" and as_of is None):
                 rows = c.execute(
                     "SELECT rowid AS serial,* FROM items WHERE saved=1 ORDER BY day DESC,id"
                     if saved
@@ -191,6 +191,7 @@ class Store:
                     obj["tags"] = json.loads(obj["tags"])
             else:
                 kinds = {
+                    "all": ("routine", "legacy", "backfill", "research"),
                     "fixed": ("routine",),
                     "library": ("routine", "legacy", "backfill"),
                     "legacy": ("legacy",),
@@ -251,7 +252,7 @@ class Store:
     def freshness(self):
         with self.db() as c:
             rows = c.execute("""SELECT source,max(coalesce(ended,started)) AS stamp FROM runs
-                 WHERE status='ok' AND kind IN ('routine','legacy') GROUP BY source""")
+                 WHERE status='ok' AND kind='routine' GROUP BY source""")
             return dict(rows)
 
     def watches(self):

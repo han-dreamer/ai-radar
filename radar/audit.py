@@ -56,7 +56,7 @@ def compare(rows, question, online=False, as_of=None):
 
 def main():
     p = argparse.ArgumentParser(description="近 30 天数据质量与 Agent 对比实验")
-    p.add_argument("--probe", help="在临时库中研究指定问题，研究窗口固定为 14 天")
+    p.add_argument("--probe", help="在临时库中研究指定问题，研究窗口默认 14 天，可在问题中指定")
     p.add_argument(
         "--online", action="store_true", help="允许对照组按需向 GitHub 和 Hugging Face 发送检索词"
     )

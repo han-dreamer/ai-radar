@@ -208,7 +208,8 @@ def research(store, question, days=14, supplement=None, model=False, *, plan=Non
         yield step(
             "shortfall", f"请求 {plan.limit} 条，只找到 {len(evidence)} 条符合条件的证据，保留空缺"
         )
-    yield step("rank", f"按关键词、主题与热度排序，保留 {len(evidence)} 条证据")
+    criterion = {"relevance": "关键词、主题与热度", "latest": "最新日期", "heat": "热度"}[plan.order]
+    yield step("rank", f"按{criterion}排序，保留 {len(evidence)} 条证据")
     summary = summarize(matches, evidence, days, end)
     if days >= 14 and matches:
         change = comparison(store.items(15, scope="fixed", as_of=end), plan, end)

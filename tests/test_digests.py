@@ -44,3 +44,42 @@ def test_calendar_week_and_freeze(db):
     other = digest(db, uid, as_of=anchor + timedelta(days=7))
     assert not other["updates"] and not other["changes"] and other["total"] == 0
     assert len(subscriptions(db)[0]["dates"]) == 2
+    old = db.items(scope="all", as_of=anchor - timedelta(days=1))
+    assert next(i["metric"] for i in old if i["id"] == row.id) == 46
+    assert not any(i["url"].endswith("/late") for i in old)
+
+
+def test_pause_and_scheduled_publication(db, monkeypatch):
+    from radar.digests import publish_due
+
+    end = date(2024, 12, 23)
+    monkeypatch.setattr("radar.digests.today", lambda: end)
+    uid = subscribe(db, "专题", parse("多模态"))
+    for source, day, kind in [
+        ("repo", 12, "routine"),
+        ("model", 18, "routine"),
+        ("model", 19, "backfill"),
+        ("paper", 20, "research"),
+    ]:
+        host = {"repo": "github.com", "model": "huggingface.co", "paper": "huggingface.co"}[source]
+        stamp = f"2024-12-{day}"
+        db.ingest(
+            [Item(source, f"https://{host}/demo/{day}", "Multimodal", "", stamp)],
+            stamp=stamp,
+            kind=kind,
+        )
+    with db.db() as c:
+        c.execute("UPDATE subscriptions SET active=0")
+    publish_due(db)
+    assert digest(db, uid) is None
+    assert not subscriptions(db)[0]["dates"]
+    assert subscribe(db, "重新启用", parse("多模态")) == uid
+    publish_due(db)
+    publish_due(db)
+    assert subscriptions(db)[0]["dates"] == ["2024-12-22"]
+    out = digest(db, uid)
+    windows = {g["source"]: g for g in out["groups"]}
+    assert windows["repo"]["previous"]["matched"] == 1
+    assert windows["repo"]["current"]["size"] == 0
+    assert out["total"] == out["discovered"] == 1
+    assert not out["changes"]

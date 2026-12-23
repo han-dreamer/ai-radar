@@ -27,7 +27,7 @@ jobs:
           uv sync --locked --python ${{ matrix.python-version }}
       - name: Check and test without live data
         run: |
-          uv run --frozen ruff check radar tests
-          uv run --frozen ruff format --check radar tests
+          uv run --frozen ruff check radar tests benchmark
+          uv run --frozen ruff format --check radar tests benchmark
           uv run --frozen python -m pytest -q
           for file in web/*.js; do node --input-type=module --check < "$file"; done

@@ -9,11 +9,21 @@
 
 ![AI Radar 总览，展示趋势、主题排行和情报流](docs/overview.png)
 
-[路线图](docs/roadmap.md) · [更新记录](CHANGELOG.md) · [设计与实验](docs/design.md) · [演示指南](docs/demo.md) · [参与开发](CONTRIBUTING.md)
+[1.4 使用与对照实验](docs/upgrade.md) · [路线图](docs/roadmap.md) · [更新记录](CHANGELOG.md) · [设计与实验](docs/design.md) · [演示指南](docs/demo.md) · [参与开发](CONTRIBUTING.md)
 
 ## 从 v1.0 升级
 
-服务启动时自动为旧库生成独立的 `*.bak` 备份。升级前的记录标为“旧库未知”，可在「综合资料库」中检索。总览默认只看常规采集快照，首次升级后点一次「刷新采集」。11 期以上的论文任务为历史回溯，按需补采的条目只进入相应研究。研究页面的「检查条件」支持修改识别的时间范围、必选与排除主题、关联仓库和结果上限。详情见[版本路线图](docs/roadmap.md)。
+服务启动时自动为旧库生成独立的 `*.bak` 备份。升级前的记录标为“旧库未知”，可在「综合资料库」中检索。总览默认只看常规采集快照，首次升级后点一次「刷新采集」。超过 11 期的论文任务为历史回溯，按需补采的条目只进入相应研究。研究页面的「检查条件」支持修改识别的时间范围、必选与排除主题、关联仓库和结果上限。详见[迁移与样本说明](docs/upgrade.md)。
+
+## 用一个问题选出三篇论文
+
+> 近 14 天有哪些多模态论文提供了代码？排除机器人方向，给我 3 个值得试跑的项目。
+
+1. 在「Agent 研究」点「检查条件」，确认时间、主题、排除项和证据上限。实际可复现性会列为待核实。
+2. 点「应用并开始研究」，展开工具记录查看每一步匹配的数量。勾选候选，点「对比复现条件」。联网核验需单独点击，最多五个仓库，仅读取公开元数据和 README。
+3. 导出对比简报，或点「订阅此条件的周报」，在「我的收藏」查看上一个完整 UTC 自然周的新增与变化。演示模式使用虚构项目，全程可断网。
+
+在[自制的 30 道题](benchmark/questions.json)中，v1.0 有 14 题完全命中，结构化检索首次达到 29 题。专名边界修正后，同一题集 30 题都通过回归测试。详见[结果、分母与限制](docs/upgrade.md)。
 
 ## 快速启动
 
@@ -46,6 +56,8 @@ python -m radar
 | 运行服务，每 6 小时刷新一次 | `python -m radar --interval 360` |
 | 一次性采集四类来源，论文最多取 22 期 | `python -m radar collect --pages 22` |
 | 单独采集模型 | `python -m radar collect --source model` |
+| 用 30 道合成题离线对照新旧检索 | `python -m radar.evaluate` |
+| 按 UTC 截止日检查常规快照 | `python -m radar.audit --scope fixed --as-of 2026-12-23` |
 | 检查样本、字段覆盖和主题占比 | `python -m radar.audit` |
 | 在临时库中对比本地检索与按需联网 | `python -m radar.audit --probe "RAG 检索有哪些进展？" --online` |
 
@@ -72,7 +84,7 @@ python -m radar
 
 ## Agent 选项与隐私
 
-默认使用本地规则规划、检索、覆盖检查、去重排序和统计文本生成。中文主题和英文专有名词效果最好。复杂自然语言约束可能无法完整识别，日期范围以界面选择为准。
+默认使用本地规则规划、检索、覆盖检查、去重排序和统计文本生成。中文主题和英文专有名词效果最好。复杂自然语言约束可能无法完整识别，识别到问题中的天数后优先采用，可在条件编辑器中修改。
 
 「按需联网」与「模型增强」是两个独立开关，默认均关闭。前者在证据不足时将检索词发往 GitHub 或 Hugging Face，最多调用两个补采工具。后者把问题和选中证据的短摘要发往你指定的模型服务，可能产生费用。请勿输入敏感信息。
 
@@ -98,8 +110,8 @@ uv run --frozen python -m radar
 后端采用 FastAPI、HTTPX、Beautiful Soup、defusedxml 和 SQLite。前端采用原生 ES Modules、CSS 与 SVG，无需 Node 构建。服务运行时可打开 [API 文档](http://127.0.0.1:8765/api/docs)。
 
 ```sh
-uv run --frozen ruff check radar tests
-uv run --frozen ruff format --check radar tests
+uv run --frozen ruff check radar tests benchmark
+uv run --frozen ruff format --check radar tests benchmark
 uv run --frozen python -m pytest -q
 ```
 
