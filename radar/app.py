@@ -17,6 +17,7 @@ from .agent import model_ready, plan_for, research
 from .demo import seed
 from .domain import SOURCES, TOPICS, today
 from .query import Plan
+from .repositories import inspect_items
 from .sources import collect
 from .storage import Store
 from .trends import weekly
@@ -35,6 +36,11 @@ class Research(BaseModel):
     plan: Plan | None = None
     online: bool = False
     model: bool = False
+
+
+class Inspection(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=5)
+    online: bool = False
 
 
 class Bookmark(BaseModel):
@@ -163,6 +169,17 @@ def create_app(path=None, demo=False, auto=False):
             except Exception:
                 raise HTTPException(502, "模型规划失败，请关闭模型增强后重试") from None
         return plan_for(req.question, days=req.days)
+
+    @app.post("/api/repositories")
+    def inspect(body: Inspection):
+        if demo and body.online:
+            raise HTTPException(403, "演示模式不可联网")
+        if not engine.lock.acquire(blocking=False):
+            raise HTTPException(409, "采集任务执行中，请稍后核验")
+        try:
+            return inspect_items(db, body.ids, online=body.online, demo=demo)
+        finally:
+            engine.lock.release()
 
     @app.get("/api/history/{uid}")
     def history(uid: str):

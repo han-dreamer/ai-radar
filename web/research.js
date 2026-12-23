@@ -1,6 +1,6 @@
 import { $, api, esc, button as b, icon, source, mkTitle, datetime, download, toast } from './ui.js';
 
-import {preview,readPlan,clearPlan,describe} from './plans.js';
+import { preview, readPlan, clearPlan, describe } from './plans.js';
 let info,
   result,
   busy = false,
@@ -38,17 +38,19 @@ function trace() {
 function body() {
   if (!result) return busy ? trace() : intro();
   const r = result;
+  const linked = r.evidence.filter((x) => x.repository);
   return `<div class="report"><div class="panel-title"><small>${r.as_of} · ${r.days} 天 · ${r.total} 条匹配</small>${b('md', icon('export', 16) + '导出 Markdown', 'link')}</div>
- <h2>${esc(r.question)}</h2>${r.plan?.days?`<small class="plan-text">${esc(describe(r.plan))}</small>`:""}${trace()}
+ <h2>${esc(r.question)}</h2>${r.plan?.days ? `<small class="plan-text">${esc(describe(r.plan))}</small>` : ''}${trace()}
  ${r.synthesis ? `<h3>模型分析 · 请核对引用</h3><p>${esc(r.synthesis)}</p>` : ''}
  <h3>样本分析</h3><p>${esc(r.summary)}</p>
  ${r.evidence.length ? '<h3>来源与证据</h3>' : ''}
+ ${linked.length ? `<div class="comparebar"><small>选取 1–5 个关联仓库</small>${b('compare', icon('layers', 16) + '对比复现条件', 'btn')}</div>` : ''}
  ${r.evidence
    .map(
      (
        item,
        i,
-     ) => `<article class="evidence"><small>[${i + 1}]　${source[item.source]} · ${item.day}</small>
+     ) => `<article class="evidence">${item.repository ? `<label class="candidate-label"><input type="checkbox" class="candidate" value="${item.id}" ${linked.indexOf(item) < 3 ? 'checked' : ''}> ${esc(item.repository)}</label>` : ''}<small>[${i + 1}]　${source[item.source]} · ${item.day}</small>
  <h4>${info.demo ? esc(item.title) : `<a target="_blank" rel="noopener noreferrer" href="${esc(item.url)}">${esc(item.title)} ${icon('open', 15)}</a>`}</h4>
  <p>${esc(item.summary.slice(0, 240))}${item.summary.length > 240 ? '…' : ''}</p></article>`,
    )
@@ -77,7 +79,7 @@ export function researchPage(state, period) {
  <select id="days" aria-label="研究范围">${[7, 14, 30].map((d) => `<option value="${d}" ${d === period ? 'selected' : ''}>近 ${d} 天</option>`).join('')}</select>
  <label title="证据不足时，将检索词发往 GitHub 或 Hugging Face"><input id="online" type="checkbox" ${info.demo ? 'disabled' : ''}>按需联网</label>
  <label title="${info.model ? '将问题和证据摘要发往已配置的模型服务' : '未配置 RADAR_LLM_URL 和 RADAR_LLM_MODEL，当前使用本地策略'}"><input id="model" type="checkbox" ${info.model ? '' : 'disabled'}>模型增强</label>
- ${b('plan',icon('layers',15)+'检查条件','btn')}<button id="start" data-action="start" class="btn primary" ${busy ? 'disabled' : ''}>${busy ? '生成中…' : icon('agent', 16) + '开始研究'}</button></div>
+ ${b('plan', icon('layers', 15) + '检查条件', 'btn')}<button id="start" data-action="start" class="btn primary" ${busy ? 'disabled' : ''}>${busy ? '生成中…' : icon('agent', 16) + '开始研究'}</button></div>
  <form id="planForm"></form></section>
  <section id="output" class="panel">${body()}</section></div>
  <aside class="panel"><h2>${icon('clock', 17)}历史报告</h2><div id="past"></div></aside>
@@ -92,7 +94,7 @@ function markdown() {
     '# ' + safe(r.question),
     `${info.demo ? '模拟数据 · ' : ''}AI Radar · ${r.as_of} UTC · 近 ${r.days} 天 · ${r.total} 条匹配`,
   ];
-  if(r.plan?.days)lines.push(safe(describe(r.plan)));
+  if (r.plan?.days) lines.push(safe(describe(r.plan)));
   if (r.synthesis) lines.push('## 模型分析（请核对引用）', safe(r.synthesis));
   lines.push('## 样本分析', safe(r.summary), '## 证据');
   r.evidence.forEach((v, i) =>
@@ -106,15 +108,20 @@ function markdown() {
 
 export async function agentAction(action, value, refresh) {
   if (busy) return toast('研究任务正在执行');
-  if(action==='plan')return preview(info);
-  if(action==='clearplan')return clearPlan();
-  if(action==='restoreDays'){$('#planForm [name="days"]').value=value;return}
-  if (action === 'ask') {clearPlan();
+  if (action === 'plan') return preview(info);
+  if (action === 'clearplan') return clearPlan();
+  if (action === 'restoreDays') {
+    $('#planForm [name="days"]').value = value;
+    return;
+  }
+  if (action === 'ask') {
+    clearPlan();
     $('#question').value = value;
     $('#question').focus();
     return;
   }
-  if (action === 'new') {clearPlan();
+  if (action === 'new') {
+    clearPlan();
     result = null;
     steps = [];
     $('#question').value = '';
@@ -131,7 +138,8 @@ export async function agentAction(action, value, refresh) {
   if (action !== 'start') return;
   const question = $('#question').value.trim();
   if (!question) return toast('请输入研究问题');
-  const req = {plan:readPlan(),
+  const req = {
+    plan: readPlan(),
     question,
     days: Number($('#days').value),
     online: $('#online').checked,

@@ -110,6 +110,9 @@ class Store:
         with self.db() as c:
             c.execute("PRAGMA journal_mode=WAL")
             upgrade(c, self.path)
+            c.execute("""CREATE TABLE IF NOT EXISTS repo_checks (
+                id INTEGER PRIMARY KEY,slug TEXT NOT NULL,checked TEXT NOT NULL,payload TEXT NOT NULL
+            )""")
 
     @contextmanager
     def db(self):

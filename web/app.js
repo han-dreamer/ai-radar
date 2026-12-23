@@ -18,18 +18,27 @@ import {
   spark,
   chart,
 } from './ui.js';
+import { compareAction } from './compare.js';
 import { researchPage, agentAction } from './research.js';
 
-let scope='fixed';
-const scopeNames={fixed:'固定样本',library:'综合资料库',legacy:'升级前数据',backfill:'历史回溯'};
-const runNames={routine:'常规',research:'研究补采',legacy:'旧库未知',backfill:'历史回溯'};
-function freshness(s){
- const stamp=info.freshness[s],late=!stamp||Date.now()-Date.parse(stamp)>36*3600000;
- const days=new Set(data.items.filter(r=>r.source===s).map(r=>r.day)).size;
- return `<small class="fresh ${late?'late':''}">最近成功 · ${stamp?datetime(stamp):'尚无常规采集'}${late?' · 请刷新':''}<br>${scopeNames[scope]} · 近 30 天有 ${days} 天记录</small>`
+let scope = 'fixed';
+const scopeNames = {
+  fixed: '固定样本',
+  library: '综合资料库',
+  legacy: '升级前数据',
+  backfill: '历史回溯',
+};
+const runNames = { routine: '常规', research: '研究补采', legacy: '旧库未知', backfill: '历史回溯' };
+function freshness(s) {
+  const stamp = info.freshness[s],
+    late = !stamp || Date.now() - Date.parse(stamp) > 36 * 3600000;
+  const days = new Set(data.items.filter((r) => r.source === s).map((r) => r.day)).size;
+  return `<small class="fresh ${late ? 'late' : ''}">最近成功 · ${stamp ? datetime(stamp) : '尚无常规采集'}${late ? ' · 请刷新' : ''}<br>${scopeNames[scope]} · 近 30 天有 ${days} 天记录</small>`;
 }
-function scopeSwitch(){
- return `<label class="scope">样本<select id="scope" aria-label="统计样本">${Object.entries(scopeNames).map(([k,v])=>`<option value="${k}" ${scope===k?'selected':''}>${v}</option>`).join('')}</select></label>`
+function scopeSwitch() {
+  return `<label class="scope">样本<select id="scope" aria-label="统计样本">${Object.entries(scopeNames)
+    .map(([k, v]) => `<option value="${k}" ${scope === k ? 'selected' : ''}>${v}</option>`)
+    .join('')}</select></label>`;
 }
 const pages = { home: '情报总览', agent: 'Agent 研究', saved: '我的收藏', jobs: '采集管理' };
 const colors = ['#63efbb', '#a799ff', '#69baff', '#ffb66f', '#fa8ba7'];
@@ -122,7 +131,13 @@ function topicList(all) {
   );
 }
 function dashboard() {
-  return mkTitle('情报总览', scopeSwitch()+range() + jump()) + (!items.length&&scope==='fixed'?'<div class="notice">暂无常规采集结果。可刷新采集，或切换至综合资料库查看历史内容。</div>':'')+panels();
+  return (
+    mkTitle('情报总览', scopeSwitch() + range() + jump()) +
+    (!items.length && scope === 'fixed'
+      ? '<div class="notice">暂无常规采集结果。可刷新采集，或切换至综合资料库查看历史内容。</div>'
+      : '') +
+    panels()
+  );
 }
 function panels() {
   return `<section class="columns">
@@ -231,10 +246,22 @@ function detail(r) {
  <p>${esc(r.summary) || '来源未提供摘要'}</p>
  ${links.length ? links.join('　') : r.extra ? `<p class="muted">${esc(r.extra)}</p>` : ''}
  <div class="detail-stats">综合热度 ${r.score}　${metric(r)}</div><small id="observations"></small>
- <small class="fresh" id="origins"></small><footer>${saveBtn(r)}${b('research', icon('agent') + '研究相关主题', 'btn', r.tags[0] || r.title.slice(0, 60))}
+ ${r.repository ? b('compare', icon('repo', 16) + ' 复现条件', 'btn', r.id) : ''}<small class="fresh" id="origins"></small><footer>${saveBtn(r)}${b('research', icon('agent') + '研究相关主题', 'btn', r.tags[0] || r.title.slice(0, 60))}
  ${info.demo ? '' : `<a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">查看原文 ${icon('open', 16)}</a>`}</footer>`);
-  const origins=$('#origins');
-  api('origins/'+r.id).then(rows=>{if(origins)origins.textContent='发现记录 · '+rows.slice(0,4).map(x=>runNames[x.kind]+' '+datetime(x.observed)+(x.run_id?' #'+x.run_id:'')).join(' / ')}).catch(e=>toast(e.message))
+  const origins = $('#origins');
+  api('origins/' + r.id)
+    .then((rows) => {
+      if (origins)
+        origins.textContent =
+          '发现记录 · ' +
+          rows
+            .slice(0, 4)
+            .map(
+              (x) => runNames[x.kind] + ' ' + datetime(x.observed) + (x.run_id ? ' #' + x.run_id : ''),
+            )
+            .join(' / ');
+    })
+    .catch((e) => toast(e.message));
   if (r.source !== 'news')
     api('history/' + r.id)
       .then((rows) => {
@@ -358,7 +385,7 @@ async function update(force = false) {
     before.runs[0]?.id !== info.runs[0]?.id ||
     info.today !== before.today;
   if (changed) {
-    data = await api('feed?scope='+scope);
+    data = await api('feed?scope=' + scope);
     if (!before || (current() !== 'agent' && document.activeElement?.id !== 'search')) render();
     else if (document.activeElement?.id === 'search') {
       items = data.items.filter((r) => r.day >= selected()[0]);
@@ -388,6 +415,7 @@ async function sync(s = 'all', pages = 2) {
   await update(true);
 }
 async function action(a, v) {
+  if (['compare', 'verify', 'exportCompare'].includes(a)) return compareAction(a, v, info.demo);
   if (a === 'close') return $('#modal').close();
   if (a === 'research') {
     $('#modal').close();
@@ -496,7 +524,12 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
-  if(e.target.id==='scope'){scope=e.target.value;reset();update(true).catch(retry);return}
+  if (e.target.id === 'scope') {
+    scope = e.target.value;
+    reset();
+    update(true).catch(retry);
+    return;
+  }
   if (e.target.id === 'sort') {
     order = e.target.value;
     feedRows();
