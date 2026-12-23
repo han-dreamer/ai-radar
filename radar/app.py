@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from threading import Lock, Thread
 from time import monotonic
+from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -12,9 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .agent import model_ready, research
+from .agent import model_ready, plan_for, research
 from .demo import seed
 from .domain import SOURCES, TOPICS, today
+from .query import Plan
 from .sources import collect
 from .storage import Store
 from .trends import weekly
@@ -30,6 +32,7 @@ class Job(BaseModel):
 class Research(BaseModel):
     question: str = Field(min_length=1, max_length=260)
     days: int = Field(default=14, ge=1, le=30)
+    plan: Plan | None = None
     online: bool = False
     model: bool = False
 
@@ -47,11 +50,12 @@ class Collector:
 
     def one(self, src, pages, keyword=""):
         key = (src, keyword.lower(), pages)
-        if monotonic() - self.recent.get(key, -1000) < 60:
-            return dict(added=0, detail="相同任务一分钟内已执行，使用缓存")
+        if key in self.recent and monotonic() - self.recent[key][0] < 60:
+            return dict(run_id=self.recent[key][1], added=0, detail="相同任务一分钟内已执行，使用缓存")
         self.current = src
         result = collect(self.store, src, pages, keyword)
-        self.recent[key] = monotonic()
+        if result.get("status") == "ok":
+            self.recent[key] = (monotonic(), result.get("run_id"))
         return result
 
     def start(self, job, *, scheduled=False):
@@ -121,13 +125,16 @@ def create_app(path=None, demo=False, auto=False):
             "running": engine.lock.locked(),
             "current": engine.current,
             "runs": db.runs(),
+            "freshness": db.freshness(),
+            "topics": list(TOPICS),
         }
 
     @app.get("/api/feed")
-    def feed():
-        items = db.items(30)
+    def feed(scope: Literal["fixed", "library", "legacy", "backfill"] = "fixed"):
+        items = db.items(30, scope=scope)
         return {
             "items": items,
+            "scope": scope,
             "saved": db.items(saved=True),
             "weekly": weekly(items),
             "watches": db.watches(),
@@ -139,6 +146,23 @@ def create_app(path=None, demo=False, auto=False):
             raise HTTPException(400, "未知主题")
         db.watch(tag, bookmark.saved)
         return db.watches()
+
+    @app.get("/api/origins/{uid}")
+    def origins(uid: str):
+        return db.origins(uid)
+
+    @app.post("/api/plan")
+    def preview(req: Research):
+        if not req.question.strip():
+            raise HTTPException(422, "请输入研究问题")
+        if req.model and (demo or not model_ready()):
+            raise HTTPException(400, "模型未启用")
+        if req.model:
+            try:
+                return plan_for(req.question, True, req.days)
+            except Exception:
+                raise HTTPException(502, "模型规划失败，请关闭模型增强后重试") from None
+        return plan_for(req.question, days=req.days)
 
     @app.get("/api/history/{uid}")
     def history(uid: str):
@@ -168,7 +192,12 @@ def create_app(path=None, demo=False, auto=False):
 
         def stream():
             for event in research(
-                db, req.question.strip(), req.days, engine.supplement if req.online else None, req.model
+                db,
+                req.question.strip(),
+                req.days,
+                engine.supplement if req.online else None,
+                req.model,
+                plan=req.plan,
             ):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
 

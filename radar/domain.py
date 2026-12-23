@@ -52,6 +52,19 @@ def today():
     return datetime.now(UTC).date()
 
 
+def repo_slug(url):
+    match = re.fullmatch(
+        r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100})/?", url or "", re.I
+    )
+    return match[1].lower() if match and match[1].split("/")[1] not in {".", ".."} else None
+
+
+def repository(row):
+    if row["source"] == "paper":
+        return repo_slug(row["extra"])
+    return repo_slug(row["url"]) if row["source"] == "repo" else None
+
+
 def allowed(url, source):
     try:
         u = urlsplit(url)

@@ -17,7 +17,7 @@ SAMPLES = [
 
 
 def seed(store):
-    if store.items(1):
+    if store.items(1, scope="fixed"):
         return
     rng = random.Random(73)
     for source in SOURCES:
@@ -41,7 +41,11 @@ def seed(store):
                         f"{topic} · 这是本地生成的虚构样本，用于体验搜索、分类和研究报告。",
                         day.isoformat(),
                         rng.randint(1, 200) if source != "news" else 0,
+                        f"https://github.com/radar-demo/{repo}-{seq}"
+                        if source == "paper" and n % 3 != 2
+                        else "",
                     )
                 )
-        added, bad = store.ingest(rows)
-        store.log(source, now(), "ok", len(rows), added, bad, 0, "离线模拟数据")
+        run_id = store.begin(source, now(), "routine")
+        added, bad = store.ingest(rows, run_id=run_id)
+        store.finish(run_id, "ok", len(rows), added, bad, 0, "离线模拟数据")

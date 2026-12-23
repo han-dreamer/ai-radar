@@ -1,11 +1,12 @@
 import { $, api, esc, button as b, icon, source, mkTitle, datetime, download, toast } from './ui.js';
 
+import {preview,readPlan,clearPlan,describe} from './plans.js';
 let info,
   result,
   busy = false,
   steps = [];
 const examples = [
-  '有哪些值得关注的 AI Agent 开源项目？',
+  '有代码的多模态论文，排除机器人方向',
   '最近有哪些多模态论文？',
   'RAG 检索有哪些进展？',
   '总结最近的技术热点',
@@ -38,7 +39,7 @@ function body() {
   if (!result) return busy ? trace() : intro();
   const r = result;
   return `<div class="report"><div class="panel-title"><small>${r.as_of} · ${r.days} 天 · ${r.total} 条匹配</small>${b('md', icon('export', 16) + '导出 Markdown', 'link')}</div>
- <h2>${esc(r.question)}</h2>${trace()}
+ <h2>${esc(r.question)}</h2>${r.plan?.days?`<small class="plan-text">${esc(describe(r.plan))}</small>`:""}${trace()}
  ${r.synthesis ? `<h3>模型分析 · 请核对引用</h3><p>${esc(r.synthesis)}</p>` : ''}
  <h3>样本分析</h3><p>${esc(r.summary)}</p>
  ${r.evidence.length ? '<h3>来源与证据</h3>' : ''}
@@ -76,8 +77,8 @@ export function researchPage(state, period) {
  <select id="days" aria-label="研究范围">${[7, 14, 30].map((d) => `<option value="${d}" ${d === period ? 'selected' : ''}>近 ${d} 天</option>`).join('')}</select>
  <label title="证据不足时，将检索词发往 GitHub 或 Hugging Face"><input id="online" type="checkbox" ${info.demo ? 'disabled' : ''}>按需联网</label>
  <label title="${info.model ? '将问题和证据摘要发往已配置的模型服务' : '未配置 RADAR_LLM_URL 和 RADAR_LLM_MODEL，当前使用本地策略'}"><input id="model" type="checkbox" ${info.model ? '' : 'disabled'}>模型增强</label>
- <button id="start" data-action="start" class="btn primary" ${busy ? 'disabled' : ''}>${busy ? '生成中…' : icon('agent', 16) + '开始研究'}</button></div>
- </section>
+ ${b('plan',icon('layers',15)+'检查条件','btn')}<button id="start" data-action="start" class="btn primary" ${busy ? 'disabled' : ''}>${busy ? '生成中…' : icon('agent', 16) + '开始研究'}</button></div>
+ <form id="planForm"></form></section>
  <section id="output" class="panel">${body()}</section></div>
  <aside class="panel"><h2>${icon('clock', 17)}历史报告</h2><div id="past"></div></aside>
  </div>`
@@ -91,6 +92,7 @@ function markdown() {
     '# ' + safe(r.question),
     `${info.demo ? '模拟数据 · ' : ''}AI Radar · ${r.as_of} UTC · 近 ${r.days} 天 · ${r.total} 条匹配`,
   ];
+  if(r.plan?.days)lines.push(safe(describe(r.plan)));
   if (r.synthesis) lines.push('## 模型分析（请核对引用）', safe(r.synthesis));
   lines.push('## 样本分析', safe(r.summary), '## 证据');
   r.evidence.forEach((v, i) =>
@@ -104,12 +106,15 @@ function markdown() {
 
 export async function agentAction(action, value, refresh) {
   if (busy) return toast('研究任务正在执行');
-  if (action === 'ask') {
+  if(action==='plan')return preview(info);
+  if(action==='clearplan')return clearPlan();
+  if(action==='restoreDays'){$('#planForm [name="days"]').value=value;return}
+  if (action === 'ask') {clearPlan();
     $('#question').value = value;
     $('#question').focus();
     return;
   }
-  if (action === 'new') {
+  if (action === 'new') {clearPlan();
     result = null;
     steps = [];
     $('#question').value = '';
@@ -126,7 +131,7 @@ export async function agentAction(action, value, refresh) {
   if (action !== 'start') return;
   const question = $('#question').value.trim();
   if (!question) return toast('请输入研究问题');
-  const req = {
+  const req = {plan:readPlan(),
     question,
     days: Number($('#days').value),
     online: $('#online').checked,

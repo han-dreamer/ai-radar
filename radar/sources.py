@@ -225,13 +225,15 @@ def collect(store, source, pages=2, keyword="", client=None):
     stamp = now()
     start = time.monotonic()
     fetched = added = rejected = batches = 0
-    detail = "按需检索" if keyword else "常规采集"
+    kind = "research" if keyword else ("backfill" if source == "paper" and pages > 11 else "routine")
+    run_id = store.begin(source, stamp, kind)
+    detail = {"research": "按需检索", "backfill": "历史回溯", "routine": "常规采集"}[kind]
     status = "ok"
     own = client is None
     client = client or httpx.Client(timeout=12, follow_redirects=False)
     try:
         for items in Fetcher(client).batches(source, pages, keyword):
-            count, bad = store.ingest(items)
+            count, bad = store.ingest(items, run_id=run_id, kind=kind)
             fetched += len(items)
             added += count
             rejected += bad
@@ -247,7 +249,13 @@ def collect(store, source, pages=2, keyword="", client=None):
     finally:
         if own:
             client.close()
-    store.log(source, stamp, status, fetched, added, rejected, time.monotonic() - start, detail)
+    store.finish(run_id, status, fetched, added, rejected, time.monotonic() - start, detail)
     return dict(
-        source=source, status=status, fetched=fetched, added=added, rejected=rejected, detail=detail
+        run_id=run_id,
+        source=source,
+        status=status,
+        fetched=fetched,
+        added=added,
+        rejected=rejected,
+        detail=detail,
     )

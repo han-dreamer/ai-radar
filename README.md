@@ -9,7 +9,11 @@
 
 ![AI Radar 总览，展示趋势、主题排行和情报流](docs/overview.png)
 
-[设计与实验](docs/design.md) · [演示指南](docs/demo.md) · [参与开发](CONTRIBUTING.md)
+[路线图](docs/roadmap.md) · [更新记录](CHANGELOG.md) · [设计与实验](docs/design.md) · [演示指南](docs/demo.md) · [参与开发](CONTRIBUTING.md)
+
+## 从 v1.0 升级
+
+服务启动时自动为旧库生成独立的 `*.bak` 备份。升级前的记录标为“旧库未知”，可在「综合资料库」中检索。总览默认只看常规采集快照，首次升级后点一次「刷新采集」。11 期以上的论文任务为历史回溯，按需补采的条目只进入相应研究。研究页面的「检查条件」支持修改识别的时间范围、必选与排除主题、关联仓库和结果上限。详情见[版本路线图](docs/roadmap.md)。
 
 ## 快速启动
 

@@ -6,8 +6,8 @@ from datetime import timedelta
 from .domain import TOPICS, today
 
 
-def weekly(items):
-    end = today()
+def weekly(items, end=None):
+    end = end or today()
     groups = []
     for offset in (7, 14):
         a = (end - timedelta(days=offset)).isoformat()
@@ -28,10 +28,18 @@ def weekly(items):
     return sorted(result, key=lambda r: -r["delta"])
 
 
-def comparison(items, plan):
-    if plan.terms or plan.sources:
+def comparison(items, plan, end=None):
+    if (
+        plan.terms
+        or plan.sources
+        or plan.exclude_topics
+        or plan.repo_link != "either"
+        or len(plan.labels) > 1
+        or plan.language
+        or plan.min_stars
+    ):
         return ""
-    rows = weekly(items)
+    rows = weekly(items, end)
     if not rows:
         return ""
     matches = (
@@ -45,4 +53,4 @@ def comparison(items, plan):
         f"{r['topic']} {r['before']}/{r['previous']} → {r['current']}/{r['size']}（{r['delta']:+.2f} 个百分点）"
         for r in matches[:3]
     )
-    return f"全库中最近两个完整的 7 天窗口（不含今天），主题占比从前一周到后一周的变化为 {text}。样本构成和补采都会影响占比。"
+    return f"固定采集样本中最近两个完整的 7 天窗口（不含今天），主题占比从前一周到后一周的变化为 {text}。样本构成和补采都会影响占比。"
