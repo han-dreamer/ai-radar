@@ -54,7 +54,8 @@ function display() {
   modal(`<div class="comparison"><h2>复现条件对比</h2>
  <p class="muted">${demo ? '离线模拟 · 所有内容均为示例。' : '仅查看公开元数据与 README 片段。链接由来源提供，关联仍须人工确认。'} 未运行仓库代码，文档提及某项要求不代表已满足。</p>
  <div class="tools">${demo ? '' : b('verify', icon('refresh', 16) + '联网核验', 'btn primary')}${b('exportCompare', icon('export', 16) + '导出对比', 'btn')}</div>
- <div class="table-wrap"><table><thead><tr><th>候选项目</th>${records.map((r) => `<th>${cell(r)}</th>`).join('')}</tr></thead><tbody>
+ ${records.length > 1 ? '<small class="swipe">左右滑动表格，查看其他候选项目</small>' : ''}
+ <div class="table-wrap" tabindex="0" aria-label="候选项目对比表"><table><thead><tr><th>候选项目</th>${records.map((r) => `<th>${cell(r)}</th>`).join('')}</tr></thead><tbody>
  ${all.map((k) => `<tr><th>${k}</th>${records.map((r) => `<td>${esc(rows(r)[k])}</td>`).join('')}</tr>`).join('')}
  ${Object.entries(labels)
    .map(

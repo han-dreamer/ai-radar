@@ -16,7 +16,19 @@ dialog:has(.comparison) {
   white-space: normal;
   vertical-align: top;
 }
+.swipe {
+  display: none;
+}
+@media (max-width: 800px) {
+  .swipe {
+    display: block;
+    margin-bottom: 10px;
+  }
+}
 .comparison th:first-child {
+  position: sticky;
+  left: 0;
+  background: #1b2126;
   white-space: nowrap;
 }
 .comparison td,
@@ -72,6 +84,23 @@ dialog:has(.comparison) {
     display: block;
     margin-bottom: 8px;
   }
+}
+#weeks {
+  margin-bottom: 16px;
+}
+.week-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.week-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.week-detail {
+  font-size: 13px;
+}
+dialog h3 {
+  margin-top: 18px;
 }
 /* Query and observation controls */
 .scope {

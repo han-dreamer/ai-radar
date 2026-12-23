@@ -42,6 +42,7 @@ function body() {
   return `<div class="report"><div class="panel-title"><small>${r.as_of} · ${r.days} 天 · ${r.total} 条匹配</small>${b('md', icon('export', 16) + '导出 Markdown', 'link')}</div>
  <h2>${esc(r.question)}</h2>${r.plan?.days ? `<small class="plan-text">${esc(describe(r.plan))}</small>` : ''}${trace()}
  ${r.synthesis ? `<h3>模型分析 · 请核对引用</h3><p>${esc(r.synthesis)}</p>` : ''}
+ ${r.plan?.days ? b('subscribe', icon('calendar', 16) + ' 订阅此条件的周报', 'btn') : ''}
  <h3>样本分析</h3><p>${esc(r.summary)}</p>
  ${r.evidence.length ? '<h3>来源与证据</h3>' : ''}
  ${linked.length ? `<div class="comparebar"><small>选取 1–5 个关联仓库</small>${b('compare', icon('layers', 16) + '对比复现条件', 'btn')}</div>` : ''}
@@ -132,6 +133,12 @@ export async function agentAction(action, value, refresh) {
     result = await api('reports/' + value);
     steps = result.trace;
     repaint();
+    return;
+  }
+  if (action === 'subscribe') {
+    await api('subscriptions', { title: result.question, plan: result.plan });
+    toast('条件已保存，可在我的收藏查看周报');
+    location.hash = 'saved';
     return;
   }
   if (action === 'md') return markdown();

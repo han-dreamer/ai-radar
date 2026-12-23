@@ -1,6 +1,7 @@
 """Single-user loopback application. One collector at a time, no credentials in the browser."""
 
 import json
+from datetime import date
 from pathlib import Path
 from threading import Lock, Thread
 from time import monotonic
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import digests
 from .agent import model_ready, plan_for, research
 from .demo import seed
 from .domain import SOURCES, TOPICS, today
@@ -36,6 +38,11 @@ class Research(BaseModel):
     plan: Plan | None = None
     online: bool = False
     model: bool = False
+
+
+class Subscription(BaseModel):
+    title: str = Field(min_length=1, max_length=260)
+    plan: Plan
 
 
 class Inspection(BaseModel):
@@ -77,6 +84,8 @@ class Collector:
             try:
                 for src in order:
                     self.one(src, job.pages if src == "paper" else 1)
+                if scheduled:
+                    digests.publish_due(self.store)
             finally:
                 self.current = ""
                 self.lock.release()
@@ -219,6 +228,30 @@ def create_app(path=None, demo=False, auto=False):
                 yield json.dumps(event, ensure_ascii=False) + "\n"
 
         return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+    @app.get("/api/subscriptions")
+    def list_subscriptions():
+        return digests.subscriptions(db)
+
+    @app.post("/api/subscriptions")
+    def save_subscription(body: Subscription):
+        return {"id": digests.subscribe(db, body.title.strip(), body.plan)}
+
+    @app.put("/api/subscriptions/{uid}")
+    def toggle_subscription(uid: int, body: Bookmark):
+        with db.db() as c:
+            if not c.execute(
+                "UPDATE subscriptions SET active=? WHERE id=?", (body.saved, uid)
+            ).rowcount:
+                raise HTTPException(404, "订阅不存在")
+        return body
+
+    @app.post("/api/digests/{uid}")
+    def digest(uid: int, ending: date | None = None):
+        result = digests.digest(db, uid, ending=ending)
+        if result is None:
+            raise HTTPException(404, "周报不存在或订阅已暂停")
+        return result
 
     @app.get("/api/reports")
     def reports():

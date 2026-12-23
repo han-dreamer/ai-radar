@@ -18,6 +18,7 @@ import {
   spark,
   chart,
 } from './ui.js';
+import { weekAction, loadWeeks } from './weeks.js';
 import { compareAction } from './compare.js';
 import { researchPage, agentAction } from './research.js';
 
@@ -314,10 +315,14 @@ function render() {
     (view === 'home'
       ? dashboard() + panel()
       : view === 'saved'
-        ? mkTitle('我的收藏', jump()) + following() + panel()
+        ? mkTitle('我的收藏', jump()) +
+          '<section id="weeks" class="panel watching"></section>' +
+          following() +
+          panel()
         : view === 'jobs'
           ? jobs()
           : researchPage(info, period));
+  if ($('#weeks')) loadWeeks().catch((e) => toast(e.message));
   if ($('#graph')) observer.observe($('#graph'));
   if ($('#rows')) feedRows();
 }
@@ -509,6 +514,7 @@ async function action(a, v) {
   if (a === 'csv') return exportCsv();
   if (a === 'sync') return sync(v);
   if (a === 'backfill') return sync('paper', 22);
+  if (a.startsWith('week-')) return weekAction(a, v, info.demo);
   return agentAction(a, v, () => update(true));
 }
 document.addEventListener('click', (e) => {
